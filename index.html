@@ -9,11 +9,29 @@
 
   html { background: #12141c; }
 
+  :root {
+    --body-pad:     clamp(8px, 1.8vw, 24px);
+    --label-w:      clamp(52px, 11.5vw, 136px);
+    --label-font:   clamp(0.72rem, 1.4vw, 1.5rem);
+    --label-pad:    clamp(3px, 0.6vw, 10px);
+    --card-min:     clamp(58px, 11.5vw, 118px);
+    --card-gap:     clamp(4px, 0.7vw, 8px);
+    --cards-pad:    clamp(4px, 0.9vw, 10px);
+    --card-border:  clamp(2px, 0.25vw, 3px);
+    --card-radius:  clamp(6px, 0.7vw, 8px);
+    --card-name-h:  clamp(18px, 2.4vw, 26px);
+    --name-font:    clamp(9.5px, 1.15vw, 12px);
+    --avatar-font:  clamp(20px, 3.3vw, 36px);
+    --row-gap:      clamp(5px, 1.1vw, 12px);
+    --row-radius:   clamp(8px, 0.9vw, 10px);
+    --min-row-h:    clamp(90px, 15vw, 166px);
+  }
+
   body {
     font-family: 'Segoe UI', Roboto, Arial, sans-serif;
     background: #12141c;
     color: #e6e6e6;
-    padding: 24px;
+    padding: var(--body-pad);
     min-height: 100vh;
     width: 100%;
     margin: 0;
@@ -21,22 +39,23 @@
 
   h1 {
     text-align: center;
-    font-size: 2.1rem;
+    font-size: clamp(1.35rem, 4vw, 2.1rem);
     margin-bottom: 6px;
     color: #f0c040;
     letter-spacing: 1.5px;
+    line-height: 1.2;
   }
   .subtitle {
     text-align: center;
-    font-size: 0.95rem;
+    font-size: clamp(0.78rem, 1.6vw, 0.95rem);
     line-height: 1.5;
     color: #8b99aa;
-    margin-bottom: 18px;
+    margin-bottom: clamp(10px, 2vw, 18px);
   }
 
   .top-actions {
     max-width: 1080px;
-    margin: 0 auto 16px auto;
+    margin: 0 auto clamp(10px, 2vw, 16px) auto;
     display: flex;
     justify-content: flex-end;
     gap: 10px;
@@ -50,11 +69,10 @@
   .btn-primary:hover { background: #ffd45e; }
   .btn:disabled { opacity: .6; cursor: wait; }
 
-  /* ---------- ТИРЛИСТ (строго 1080px по центру) ---------- */
   .tierlist {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--row-gap);
     max-width: 1080px;
     width: 100%;
     margin: 0 auto 32px auto;
@@ -63,21 +81,23 @@
     display: flex;
     align-items: stretch;
     background: #1b1f2b;
-    border-radius: 10px;
+    border-radius: var(--row-radius);
     overflow: hidden;
     box-shadow: 0 4px 12px rgba(0,0,0,.4);
   }
   .tier-label {
-    flex: 0 0 136px;
+    flex: 0 0 var(--label-w);
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 800;
-    font-size: 1.5rem;
-    letter-spacing: 1px;
+    font-size: var(--label-font);
+    letter-spacing: 0.5px;
     color: #14171f;
     text-align: center;
-    padding: 10px;
+    padding: var(--label-pad);
+    line-height: 1.15;
+    word-break: break-word;
   }
   .tier-row[data-tier="T0"]       .tier-label { background: #e74c3c; }
   .tier-row[data-tier="T1"]       .tier-label { background: #e67e22; }
@@ -85,32 +105,39 @@
   .tier-row[data-tier="T3"]       .tier-label { background: #27ae60; }
   .tier-row[data-tier="unranked"] .tier-label { background: #7f8c8d; }
 
-  .tier-cards {
-    flex: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    gap: 8px;
-    padding: 10px;
-    min-height: 166px;
+  .tier-cards,
+  .pool-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--card-min), 1fr));
+    gap: var(--card-gap);
+    align-content: start;
+    align-items: start;
+    padding: var(--cards-pad);
     transition: background .15s;
   }
+
+  .tier-cards {
+    flex: 1;
+    min-height: var(--min-row-h);
+  }
+
   .tier-cards.drag-over, .pool-cards.drag-over {
     background: rgba(240, 192, 64, .12);
     outline: 2px dashed rgba(240,192,64,.55);
     outline-offset: -6px;
   }
 
-  /* ---------- КАРТОЧКА (124px — 7 в ряд) ---------- */
   .card {
-    width: 124px;
-    flex: 0 0 124px;
-    border-radius: 8px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    border-radius: var(--card-radius);
     background: #232838;
-    border: 3px solid #333a4d;
+    border: var(--card-border) solid #333a4d;
     overflow: hidden;
     cursor: grab;
     user-select: none;
+    -webkit-user-select: none;
     touch-action: none;
     transition: transform .12s, box-shadow .12s;
   }
@@ -134,7 +161,7 @@
     margin: 0;
     pointer-events: none;
     z-index: 9999;
-    border-radius: 8px;
+    border-radius: var(--card-radius);
     overflow: hidden;
     box-shadow: 0 14px 34px rgba(0,0,0,.65);
     opacity: .97;
@@ -145,11 +172,11 @@
 
   .card-avatar {
     width: 100%;
-    height: 134px;
+    aspect-ratio: 59 / 67;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 36px;
+    font-size: var(--avatar-font);
     font-weight: 800;
     color: #fff;
     text-shadow: 0 2px 6px rgba(0,0,0,.75);
@@ -157,12 +184,15 @@
     position: relative;
   }
   .card-avatar img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;
     object-position: top center;
     display: block;
     pointer-events: none;
+    image-rendering: auto;
   }
 
   .rarity-s { background: linear-gradient(160deg, #ffe066 0%, #d4af37 45%, #8a6d1a 100%); }
@@ -175,11 +205,11 @@
   .card.rarity-b { border-color: #3498db; }
 
   .card-name {
-    height: 26px;
+    height: var(--card-name-h);
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
+    font-size: var(--name-font);
     font-weight: 500;
     line-height: 1;
     text-align: center;
@@ -193,8 +223,8 @@
 
   .pool-section {
     background: #1b1f2b;
-    border-radius: 10px;
-    padding: 16px;
+    border-radius: var(--row-radius);
+    padding: clamp(10px, 1.8vw, 16px);
     box-shadow: 0 4px 12px rgba(0,0,0,.4);
     width: 100%;
   }
@@ -202,10 +232,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    margin-bottom: 12px;
+    margin-bottom: clamp(8px, 1.5vw, 12px);
+    gap: 8px;
   }
   .pool-header h2 {
-    font-size: 1.3rem;
+    font-size: clamp(1rem, 1.8vw, 1.3rem);
     color: #cfd6e4;
     font-weight: 600;
   }
@@ -214,26 +245,22 @@
     color: #cfd6e4;
     border: 1px solid #3c445c;
     border-radius: 6px;
-    padding: 8px 16px;
-    font-size: 0.9rem;
+    padding: clamp(6px, 1vw, 8px) clamp(10px, 1.6vw, 16px);
+    font-size: clamp(0.78rem, 1.2vw, 0.9rem);
     cursor: pointer;
     transition: background .15s;
+    white-space: nowrap;
   }
   .btn:hover { background: #3a4360; }
 
   .pool-cards {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    min-height: 166px;
-    padding: 10px;
+    min-height: var(--min-row-h);
     border-radius: 8px;
     background: #141824;
-    transition: background .15s;
   }
   .hint {
-    margin-top: 12px;
-    font-size: 0.85rem;
+    margin-top: clamp(8px, 1.5vw, 12px);
+    font-size: clamp(0.72rem, 1.2vw, 0.85rem);
     color: #7c8b9e;
     text-align: center;
   }
@@ -358,6 +385,21 @@ function showToast(msg) {
   toastEl.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+}
+
+/* ============================================================
+   РЕСАЙЗ ИЗОБРАЖЕНИЙ ЧЕРЕЗ wsrv.nl
+   ============================================================ */
+function wsrvUrl(originalUrl, w, h) {
+  const params = new URLSearchParams();
+  params.set("url", originalUrl);
+  params.set("w", String(w));
+  if (h) params.set("h", String(h));
+  params.set("fit", "cover");
+  params.set("a", "top");
+  params.set("output", "webp");
+  params.set("we", "1"); // without enlargement — не апскейлить маленькие исходники
+  return `https://wsrv.nl/?${params.toString()}`;
 }
 
 /* ============================================================
@@ -532,12 +574,35 @@ function createCard(pilot) {
 
   if (pilot.img) {
     const img = document.createElement("img");
-    img.src = pilot.img;
     img.alt = pilot.name;
     img.draggable = false;
+    img.decoding = "async";
+    img.loading = "lazy";
+
+    // Готовим три размера под разную плотность пикселей и ширину экрана.
+    // Соотношение 192/218 = 256/291 = 384/436 ≈ 59/67 (aspect-ratio аватара).
+    const src192 = wsrvUrl(pilot.img, 192, 218);
+    const src256 = wsrvUrl(pilot.img, 256, 291);
+    const src384 = wsrvUrl(pilot.img, 384, 436);
+
+    img.srcset = `${src192} 192w, ${src256} 256w, ${src384} 384w`;
+    img.sizes  = "(max-width: 520px) 64px, (max-width: 760px) 80px, (max-width: 1000px) 110px, 130px";
+    img.src    = pilot.img; // фолбэк для браузеров без srcset
+
+    let fallbackStage = 0;
     img.onerror = () => {
-      avatar.textContent = pilot.name.slice(0, 2).toUpperCase();
+      if (fallbackStage === 0) {
+        // Если wsrv-вариант не загрузился — пробуем оригинал
+        fallbackStage = 1;
+        img.removeAttribute("srcset");
+        img.removeAttribute("sizes");
+        img.src = pilot.img;
+      } else {
+        // Оригинал тоже недоступен — показываем инициалы
+        avatar.textContent = pilot.name.slice(0, 2).toUpperCase();
+      }
     };
+
     avatar.appendChild(img);
   } else {
     avatar.textContent = pilot.name.slice(0, 2).toUpperCase();
@@ -569,15 +634,14 @@ function placeCard(container, card, x, y) {
   const style = getComputedStyle(container);
 
   const padL = parseFloat(style.paddingLeft) || 0;
-  const padR = parseFloat(style.paddingRight) || 0;
   const padT = parseFloat(style.paddingTop) || 0;
   const gap  = parseFloat(style.gap) || parseFloat(style.columnGap) || 8;
 
   const cardW = cardRect.width || 124;
   const cardH = cardRect.height || 166;
 
-  const innerW = container.clientWidth - padL - padR;
-  const cols = Math.max(1, Math.floor((innerW + gap) / (cardW + gap)));
+  const innerW = container.clientWidth - padL - (parseFloat(style.paddingRight) || 0);
+  const cols = Math.max(1, Math.floor((innerW + gap + 0.5) / (cardW + gap)));
 
   const relX = x - cRect.left - padL;
   const relY = y - cRect.top - padT;
@@ -863,7 +927,8 @@ function loadImageForCanvas(url) {
 
       img.onerror = () => {
         if (!isProxy) {
-          const proxy = `https://wsrv.nl/?url=${encodeURIComponent(url)}&output=webp&w=260&h=260&fit=cover`;
+          // Без h/fit — сохраняем пропорции исходника, кроп делает drawImage.
+          const proxy = `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=260&output=webp&we=1`;
           trySrc(proxy, true);
         } else {
           clearTimeout(timer);
