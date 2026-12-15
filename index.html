@@ -138,7 +138,10 @@
     cursor: grab;
     user-select: none;
     -webkit-user-select: none;
-    touch-action: none;
+    -webkit-touch-callout: none;
+    /* Разрешаем вертикальный скролл страницы, даже если палец попал на карточку.
+       Перетаскивание на тач-устройствах запускается долгим нажатием. */
+    touch-action: pan-y;
     transition: transform .12s, box-shadow .12s;
   }
   .card:hover {
@@ -300,7 +303,7 @@
 
 <h1>MECHARASHI — TIER LIST</h1>
 <div class="subtitle">
-  Перетаскивайте карточки между тирами. Прогресс сохраняется автоматически.
+  Перетаскивайте карточки между тирами (на телефоне — удерживайте карточку). Прогресс сохраняется автоматически.
 </div>
 
 <div class="top-actions">
@@ -363,6 +366,10 @@ const RARITY_OVERRIDES = {
 const AUTOSCROLL_ZONE      = 110;
 const AUTOSCROLL_MAX_SPEED = 900;
 
+/* Настройки тач-перетаскивания */
+const TOUCH_LONG_PRESS_MS  = 260; // удержание для начала перетаскивания
+const TOUCH_MOVE_CANCEL_PX = 10;  // сдвиг, отменяющий long-press (уходит в скролл)
+
 let allPilots = [];
 let dragState = null;
 let activeZone = null;
@@ -398,7 +405,7 @@ function wsrvUrl(originalUrl, w, h) {
   params.set("fit", "cover");
   params.set("a", "top");
   params.set("output", "webp");
-  params.set("we", "1"); // without enlargement — не апскейлить маленькие исходники
+  params.set("we", "1");
   return `https://wsrv.nl/?${params.toString()}`;
 }
 
@@ -579,26 +586,22 @@ function createCard(pilot) {
     img.decoding = "async";
     img.loading = "lazy";
 
-    // Готовим три размера под разную плотность пикселей и ширину экрана.
-    // Соотношение 192/218 = 256/291 = 384/436 ≈ 59/67 (aspect-ratio аватара).
     const src192 = wsrvUrl(pilot.img, 192, 218);
     const src256 = wsrvUrl(pilot.img, 256, 291);
     const src384 = wsrvUrl(pilot.img, 384, 436);
 
     img.srcset = `${src192} 192w, ${src256} 256w, ${src384} 384w`;
     img.sizes  = "(max-width: 520px) 64px, (max-width: 760px) 80px, (max-width: 1000px) 110px, 130px";
-    img.src    = pilot.img; // фолбэк для браузеров без srcset
+    img.src    = pilot.img;
 
     let fallbackStage = 0;
     img.onerror = () => {
       if (fallbackStage === 0) {
-        // Если wsrv-вариант не загрузился — пробуем оригинал
         fallbackStage = 1;
         img.removeAttribute("srcset");
         img.removeAttribute("sizes");
         img.src = pilot.img;
       } else {
-        // Оригинал тоже недоступен — показываем инициалы
         avatar.textContent = pilot.name.slice(0, 2).toUpperCase();
       }
     };
@@ -667,6 +670,10 @@ function placeCard(container, card, x, y) {
 /* ============================================================
    ПЕРЕТАСКИВАНИЕ НА POINTER EVENTS + ПЛАВНЫЙ АВТОСКРОЛЛ
    ============================================================ */
+function blockTouchMove(e) {
+  if (dragState && dragState.active) e.preventDefault();
+}
+
 function onPointerDown(e) {
   if (dragState) return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -675,10 +682,12 @@ function onPointerDown(e) {
   if (!card) return;
 
   const rect = card.getBoundingClientRect();
+  const isTouch = e.pointerType === "touch";
 
   dragState = {
     card,
     pointerId: e.pointerId,
+    isTouch,
     startX: e.clientX,
     startY: e.clientY,
     offsetX: e.clientX - rect.left,
@@ -691,7 +700,9 @@ function onPointerDown(e) {
     lastY: e.clientY,
     rafId: 0,
     lastTime: 0,
-    scrollVel: 0
+    scrollVel: 0,
+    longPressTimer: 0,
+    longPressActivated: false
   };
 
   try { card.setPointerCapture(e.pointerId); } catch (_) {}
@@ -699,12 +710,29 @@ function onPointerDown(e) {
   window.addEventListener("pointermove", onPointerMove, { passive: false });
   window.addEventListener("pointerup", onPointerUp);
   window.addEventListener("pointercancel", onPointerUp);
+
+  if (isTouch) {
+    dragState.longPressTimer = setTimeout(() => {
+      const s = dragState;
+      if (!s || s.pointerId !== e.pointerId || s.active) return;
+      s.longPressActivated = true;
+      activateDrag();
+      if (navigator.vibrate) {
+        try { navigator.vibrate(8); } catch (_) {}
+      }
+    }, TOUCH_LONG_PRESS_MS);
+  }
 }
 
 function activateDrag() {
   const s = dragState;
   if (!s || s.active) return;
   s.active = true;
+
+  if (s.longPressTimer) {
+    clearTimeout(s.longPressTimer);
+    s.longPressTimer = 0;
+  }
 
   document.body.classList.add("is-dragging");
   s.card.classList.add("dragging");
@@ -717,10 +745,34 @@ function activateDrag() {
   document.body.appendChild(ghost);
   s.ghost = ghost;
 
+  if (s.isTouch) {
+    document.addEventListener("touchmove", blockTouchMove, { passive: false });
+  }
+
   updateGhost(s.lastX, s.lastY);
 
   s.lastTime = performance.now();
   s.rafId = requestAnimationFrame(autoScrollLoop);
+}
+
+function cancelPendingDrag(s) {
+  if (!s) return;
+
+  if (s.longPressTimer) {
+    clearTimeout(s.longPressTimer);
+    s.longPressTimer = 0;
+  }
+
+  window.removeEventListener("pointermove", onPointerMove);
+  window.removeEventListener("pointerup", onPointerUp);
+  window.removeEventListener("pointercancel", onPointerUp);
+  document.removeEventListener("touchmove", blockTouchMove);
+
+  if (s.card && s.card.hasPointerCapture && s.card.hasPointerCapture(s.pointerId)) {
+    try { s.card.releasePointerCapture(s.pointerId); } catch (_) {}
+  }
+
+  dragState = null;
 }
 
 function updateGhost(x, y) {
@@ -766,8 +818,20 @@ function onPointerMove(e) {
   s.lastY = e.clientY;
 
   if (!s.active) {
-    if (Math.hypot(e.clientX - s.startX, e.clientY - s.startY) < 6) return;
-    activateDrag();
+    const dist = Math.hypot(e.clientX - s.startX, e.clientY - s.startY);
+
+    if (s.isTouch) {
+      // Сдвинули палец до срабатывания long-press — отменяем перетаскивание,
+      // чтобы браузер прокрутил страницу.
+      if (!s.longPressActivated && dist > TOUCH_MOVE_CANCEL_PX) {
+        cancelPendingDrag(s);
+        return;
+      }
+      if (!s.longPressActivated) return;
+    } else {
+      if (dist < 6) return;
+      activateDrag();
+    }
   }
 
   e.preventDefault();
@@ -816,9 +880,15 @@ function finishDrag(e) {
   if (!s) return;
   if (e && e.pointerId !== undefined && e.pointerId !== s.pointerId) return;
 
+  if (s.longPressTimer) {
+    clearTimeout(s.longPressTimer);
+    s.longPressTimer = 0;
+  }
+
   window.removeEventListener("pointermove", onPointerMove);
   window.removeEventListener("pointerup", onPointerUp);
   window.removeEventListener("pointercancel", onPointerUp);
+  document.removeEventListener("touchmove", blockTouchMove);
 
   if (s.rafId) cancelAnimationFrame(s.rafId);
 
@@ -852,6 +922,13 @@ window.addEventListener("blur", () => {
 });
 
 document.addEventListener("pointerdown", onPointerDown);
+
+/* Подавляем контекстное меню по долгому нажатию на карточке */
+document.addEventListener("contextmenu", e => {
+  if (e.target && e.target.closest && e.target.closest(".card")) {
+    e.preventDefault();
+  }
+});
 
 /* ============================================================
    СОХРАНЕНИЕ / ВОССТАНОВЛЕНИЕ СОСТОЯНИЯ
@@ -927,7 +1004,6 @@ function loadImageForCanvas(url) {
 
       img.onerror = () => {
         if (!isProxy) {
-          // Без h/fit — сохраняем пропорции исходника, кроп делает drawImage.
           const proxy = `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=260&output=webp&we=1`;
           trySrc(proxy, true);
         } else {
