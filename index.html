@@ -139,8 +139,6 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
-    /* Разрешаем вертикальный скролл страницы, даже если палец попал на карточку.
-       Перетаскивание на тач-устройствах запускается долгим нажатием. */
     touch-action: pan-y;
     transition: transform .12s, box-shadow .12s;
   }
@@ -366,9 +364,8 @@ const RARITY_OVERRIDES = {
 const AUTOSCROLL_ZONE      = 110;
 const AUTOSCROLL_MAX_SPEED = 900;
 
-/* Настройки тач-перетаскивания */
-const TOUCH_LONG_PRESS_MS  = 260; // удержание для начала перетаскивания
-const TOUCH_MOVE_CANCEL_PX = 10;  // сдвиг, отменяющий long-press (уходит в скролл)
+const TOUCH_LONG_PRESS_MS  = 260;
+const TOUCH_MOVE_CANCEL_PX = 10;
 
 let allPilots = [];
 let dragState = null;
@@ -821,8 +818,6 @@ function onPointerMove(e) {
     const dist = Math.hypot(e.clientX - s.startX, e.clientY - s.startY);
 
     if (s.isTouch) {
-      // Сдвинули палец до срабатывания long-press — отменяем перетаскивание,
-      // чтобы браузер прокрутил страницу.
       if (!s.longPressActivated && dist > TOUCH_MOVE_CANCEL_PX) {
         cancelPendingDrag(s);
         return;
@@ -923,7 +918,6 @@ window.addEventListener("blur", () => {
 
 document.addEventListener("pointerdown", onPointerDown);
 
-/* Подавляем контекстное меню по долгому нажатию на карточке */
 document.addEventListener("contextmenu", e => {
   if (e.target && e.target.closest && e.target.closest(".card")) {
     e.preventDefault();
@@ -975,51 +969,109 @@ function restoreState() {
 }
 
 /* ============================================================
-   ЭКСПОРТ ТИРЛИСТА В PNG (1080px, 7 карточек в ряд)
+   НАДЁЖНАЯ ЗАГРУЗКА ПОРТРЕТОВ ДЛЯ ЭКСПОРТА PNG
    ============================================================ */
 const exportImgCache = new Map();
 
-function loadImageForCanvas(url) {
-  if (!url) return Promise.resolve(null);
+function loadSingleImage(src, timeoutMs) {
+  return new Promise(resolve => {
+    let done = false;
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.decoding = "async";
+
+    const timer = setTimeout(() => finish(null), timeoutMs);
+
+    function finish(v) {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      img.onload = null;
+      img.onerror = null;
+      resolve(v);
+    }
+
+    img.onload = () => {
+      if (img.naturalWidth > 0) finish(img);
+      else finish(null);
+    };
+    img.onerror = () => finish(null);
+    img.src = src;
+  });
+}
+
+async function loadImageForCanvas(url, preferredSrc) {
+  if (!url) return null;
   if (exportImgCache.has(url)) return exportImgCache.get(url);
 
-  const promise = new Promise(resolve => {
-    let settled = false;
-    const finish = val => {
-      if (settled) return;
-      settled = true;
-      resolve(val);
+  const promise = (async () => {
+    const candidates = [];
+    const add = (s) => {
+      if (s && !candidates.includes(s)) candidates.push(s);
     };
 
-    const timer = setTimeout(() => finish(null), 5000);
+    // 1. Уже показанный в карточке адрес (обычно wsrv и уже в кэше)
+    if (preferredSrc && /(wsrv\.nl|weserv\.nl)/i.test(preferredSrc)) {
+      add(preferredSrc);
+    }
 
-    const trySrc = (src, isProxy) => {
-      const img = new Image();
-      img.crossOrigin = "anonymous";
+    // 2. Те же размеры, что использует srcset на странице
+    const u192 = wsrvUrl(url, 192, 218);
+    const u256 = wsrvUrl(url, 256, 291);
+    const u384 = wsrvUrl(url, 384, 436);
 
-      img.onload = () => {
-        clearTimeout(timer);
-        finish(img);
-      };
+    add(u192);
+    add(u256);
+    add(u384);
 
-      img.onerror = () => {
-        if (!isProxy) {
-          const proxy = `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=260&output=webp&we=1`;
-          trySrc(proxy, true);
-        } else {
-          clearTimeout(timer);
-          finish(null);
-        }
-      };
+    // 3. Зеркало images.weserv.nl (тот же сервис, другой домен)
+    add(u192.replace("https://wsrv.nl/?", "https://images.weserv.nl/?"));
+    add(u256.replace("https://wsrv.nl/?", "https://images.weserv.nl/?"));
 
-      img.src = src;
-    };
+    // 4. Оригинал — последним
+    add(url);
 
-    trySrc(url, false);
-  });
+    const deadline = performance.now() + 14000;
+
+    for (const src of candidates) {
+      const remaining = deadline - performance.now();
+      if (remaining <= 400) break;
+      const img = await loadSingleImage(src, Math.min(5000, remaining));
+      if (img) return img;
+    }
+    return null;
+  })();
 
   exportImgCache.set(url, promise);
+  promise.then(img => {
+    if (!img) exportImgCache.delete(url); // даём шанс повторить при следующем экспорте
+  });
   return promise;
+}
+
+async function loadImagesWithConcurrency(cards, limit, onProgress) {
+  const targets = cards.filter(c => c.imgUrl && !c._img);
+  if (!targets.length) return;
+
+  let next = 0;
+  let done = 0;
+
+  async function worker() {
+    while (true) {
+      const i = next++;
+      if (i >= targets.length) return;
+      const c = targets[i];
+      c._img = await loadImageForCanvas(c.imgUrl, c.displaySrc);
+      done++;
+      if (onProgress) onProgress(done, targets.length);
+    }
+  }
+
+  const workers = Array.from(
+    { length: Math.min(limit, targets.length) },
+    () => worker()
+  );
+  await Promise.all(workers);
 }
 
 function roundRectPath(ctx, x, y, w, h, r) {
@@ -1046,6 +1098,9 @@ function truncateText(ctx, text, maxWidth) {
   return text.slice(0, lo) + ell;
 }
 
+/* ============================================================
+   ЭКСПОРТ ТИРЛИСТА В PNG (1080px, 7 карточек в ряд)
+   ============================================================ */
 async function exportTierlistPng() {
   if (exportBtn.disabled) return;
   const originalText = exportBtn.textContent;
@@ -1115,12 +1170,16 @@ async function exportTierlistPng() {
     const rowData = rowEls.map(rowEl => {
       const tierKey = rowEl.dataset.tier || "unranked";
       const cardEls = [...rowEl.querySelectorAll(".card")];
-      const cards = cardEls.map(c => ({
-        key: c.dataset.key,
-        name: c.dataset.name || c.querySelector(".card-name")?.textContent || "",
-        rarity: c.dataset.rarity || "b",
-        imgUrl: c.dataset.img || ""
-      }));
+      const cards = cardEls.map(c => {
+        const imgEl = c.querySelector(".card-avatar img");
+        return {
+          key: c.dataset.key,
+          name: c.dataset.name || c.querySelector(".card-name")?.textContent || "",
+          rarity: c.dataset.rarity || "b",
+          imgUrl: c.dataset.img || "",
+          displaySrc: (imgEl && imgEl.currentSrc) ? imgEl.currentSrc : ""
+        };
+      });
       return { tierKey, cards };
     });
 
@@ -1138,11 +1197,23 @@ async function exportTierlistPng() {
     totalH += Math.max(0, rowData.length - 1) * ROW_GAP;
     totalH += BOTTOM_PAD;
 
-    const imgPromises = [];
-    rowData.forEach(r => r.cards.forEach(c => {
-      if (c.imgUrl) imgPromises.push(loadImageForCanvas(c.imgUrl).then(img => { c._img = img; }));
-    }));
-    await Promise.all(imgPromises);
+    const allCards = rowData.flatMap(r => r.cards);
+
+    await loadImagesWithConcurrency(allCards, 8, (done, total) => {
+      exportBtn.textContent = `Портреты ${done}/${total}…`;
+    });
+
+    const missing = allCards.filter(c => c.imgUrl && !c._img).length;
+    if (missing > 0) {
+      const proceed = confirm(
+        `Не удалось загрузить ${missing} портрет(ов).\n` +
+        `Сохранить PNG с заглушками вместо них?`
+      );
+      if (!proceed) {
+        showToast("Экспорт отменён");
+        return;
+      }
+    }
 
     const canvas = document.createElement("canvas");
     canvas.width = IMG_W;
