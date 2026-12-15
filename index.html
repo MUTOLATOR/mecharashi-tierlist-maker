@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mecharashi — Tier List</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { background: #12141c; }
+
+  body {
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    background: #12141c;
+    color: #e6e6e6;
+    padding: 24px;
+    min-height: 100vh;
+    width: 100%;
+    margin: 0;
+  }
+
+  h1 {
+    text-align: center;
+    font-size: 2.1rem;
+    margin-bottom: 6px;
+    color: #f0c040;
+    letter-spacing: 1.5px;
+  }
+  .subtitle {
+    text-align: center;
+    font-size: 0.95rem;
+    line-height: 1.5;
+    color: #8b99aa;
+    margin-bottom: 18px;
+  }
+
+  .top-actions {
+    max-width: 1080px;
+    margin: 0 auto 16px auto;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+  .btn-primary {
+    background: #f0c040;
+    color: #14171f;
+    border-color: #d4af37;
+    font-weight: 700;
+  }
+  .btn-primary:hover { background: #ffd45e; }
+  .btn:disabled { opacity: .6; cursor: wait; }
+
+  /* ---------- ТИРЛИСТ (строго 1080px по центру) ---------- */
+  .tierlist {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 1080px;
+    width: 100%;
+    margin: 0 auto 32px auto;
+  }
+  .tier-row {
+    display: flex;
+    align-items: stretch;
+    background: #1b1f2b;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 4px 12px rgba(0,0,0,.4);
+  }
+  .tier-label {
+    flex: 0 0 136px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 1.5rem;
+    letter-spacing: 1px;
+    color: #14171f;
+    text-align: center;
+    padding: 10px;
+  }
+  .tier-row[data-tier="T0"]       .tier-label { background: #e74c3c; }
+  .tier-row[data-tier="T1"]       .tier-label { background: #e67e22; }
+  .tier-row[data-tier="T2"]       .tier-label { background: #f1c40f; }
+  .tier-row[data-tier="T3"]       .tier-label { background: #27ae60; }
+  .tier-row[data-tier="unranked"] .tier-label { background: #7f8c8d; }
+
+  .tier-cards {
+    flex: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 8px;
+    padding: 10px;
+    min-height: 166px;
+    transition: background .15s;
+  }
+  .tier-cards.drag-over, .pool-cards.drag-over {
+    background: rgba(240, 192, 64, .12);
+    outline: 2px dashed rgba(240,192,64,.55);
+    outline-offset: -6px;
+  }
+
+  /* ---------- КАРТОЧКА (124px — 7 в ряд) ---------- */
+  .card {
+    width: 124px;
+    flex: 0 0 124px;
+    border-radius: 8px;
+    background: #232838;
+    border: 3px solid #333a4d;
+    overflow: hidden;
+    cursor: grab;
+    user-select: none;
+    touch-action: none;
+    transition: transform .12s, box-shadow .12s;
+  }
+  .card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 18px rgba(0,0,0,.65);
+  }
+  .card:active { cursor: grabbing; }
+  .card.dragging { opacity: .35; }
+
+  body.is-dragging .card { transition: none; }
+  body.is-dragging .card:hover {
+    transform: none;
+    box-shadow: 0 2px 8px rgba(0,0,0,.4);
+  }
+
+  .card-ghost {
+    position: fixed;
+    left: 0;
+    top: 0;
+    margin: 0;
+    pointer-events: none;
+    z-index: 9999;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 14px 34px rgba(0,0,0,.65);
+    opacity: .97;
+    transition: none !important;
+    will-change: transform;
+    cursor: grabbing;
+  }
+
+  .card-avatar {
+    width: 100%;
+    height: 134px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 36px;
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 2px 6px rgba(0,0,0,.75);
+    overflow: hidden;
+    position: relative;
+  }
+  .card-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top center;
+    display: block;
+    pointer-events: none;
+  }
+
+  .rarity-s { background: linear-gradient(160deg, #ffe066 0%, #d4af37 45%, #8a6d1a 100%); }
+  .card.rarity-s { border-color: #f1c40f; box-shadow: 0 0 10px rgba(241,196,15,.4); }
+
+  .rarity-a { background: linear-gradient(160deg, #b07ce8 0%, #8e44ad 50%, #4a235a 100%); }
+  .card.rarity-a { border-color: #9b59b6; }
+
+  .rarity-b { background: linear-gradient(160deg, #5dade2 0%, #2980b9 50%, #1a5276 100%); }
+  .card.rarity-b { border-color: #3498db; }
+
+  .card-name {
+    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    text-align: center;
+    padding: 0 4px;
+    background: #0f1320;
+    color: #e2e2e2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pool-section {
+    background: #1b1f2b;
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 4px 12px rgba(0,0,0,.4);
+    width: 100%;
+  }
+  .pool-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .pool-header h2 {
+    font-size: 1.3rem;
+    color: #cfd6e4;
+    font-weight: 600;
+  }
+  .btn {
+    background: #2d3448;
+    color: #cfd6e4;
+    border: 1px solid #3c445c;
+    border-radius: 6px;
+    padding: 8px 16px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .btn:hover { background: #3a4360; }
+
+  .pool-cards {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 166px;
+    padding: 10px;
+    border-radius: 8px;
+    background: #141824;
+    transition: background .15s;
+  }
+  .hint {
+    margin-top: 12px;
+    font-size: 0.85rem;
+    color: #7c8b9e;
+    text-align: center;
+  }
+
+  #loading {
+    text-align: center;
+    padding: 50px 20px;
+    font-size: 1.15rem;
+    color: #95a5a6;
+  }
+  #loading.hidden { display: none; }
+
+  #toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%) translateY(20px);
+    background: #232838;
+    color: #e6e6e6;
+    border: 1px solid #3c445c;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .2s, transform .2s;
+    z-index: 10000;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  }
+  #toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<h1>MECHARASHI — TIER LIST</h1>
+<div class="subtitle">
+  Перетаскивайте карточки между тирами. Прогресс сохраняется автоматически.
+</div>
+
+<div class="top-actions">
+  <button class="btn btn-primary" id="exportBtn">Сохранить PNG</button>
+</div>
+
+<div id="loading">Загрузка пилотов…</div>
+
+<div class="tierlist" id="tierlist" style="display:none">
+  <div class="tier-row" data-tier="T0">
+    <div class="tier-label">T0</div>
+    <div class="tier-cards" data-zone="T0"></div>
+  </div>
+  <div class="tier-row" data-tier="T1">
+    <div class="tier-label">T1</div>
+    <div class="tier-cards" data-zone="T1"></div>
+  </div>
+  <div class="tier-row" data-tier="T2">
+    <div class="tier-label">T2</div>
+    <div class="tier-cards" data-zone="T2"></div>
+  </div>
+  <div class="tier-row" data-tier="T3">
+    <div class="tier-label">T3</div>
+    <div class="tier-cards" data-zone="T3"></div>
+  </div>
+  <div class="tier-row" data-tier="unranked">
+    <div class="tier-label">Без оценки</div>
+    <div class="tier-cards" data-zone="unranked"></div>
+  </div>
+</div>
+
+<div class="pool-section" id="poolSection" style="display:none">
+  <div class="pool-header">
+    <h2>Персонажи</h2>
+    <button class="btn" id="resetBtn">Сбросить</button>
+  </div>
+  <div class="pool-cards" id="pool" data-zone="pool"></div>
+  <div class="hint">Карточки можно перетаскивать в строки тиров и обратно в пул. Новые пилоты появляются здесь автоматически.</div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   КОНФИГУРАЦИЯ
+   ============================================================ */
+const API_URL   = "https://api.gacha-data.com/api/mecharashi/characters";
+const API_KEY   = "gdk_free_eplgp7xi7sm7lew6bksg9b4tjep6v2";
+const PAGE_URL  = "https://gacha-data.com/mecharashi/characters/";
+const IMG_BASE  = "https://gacha-data.com/assets/img/mecharashi/";
+
+const STORAGE_KEY = "mecharashi-tierlist-v2";
+
+const RARITY_OVERRIDES = {
+  "kaidan": "s",
+  "dana":   "s",
+  "grant":  "s"
+};
+
+const AUTOSCROLL_ZONE      = 110;
+const AUTOSCROLL_MAX_SPEED = 900;
+
+let allPilots = [];
+let dragState = null;
+let activeZone = null;
+
+const loadingEl   = document.getElementById("loading");
+const tierlistEl  = document.getElementById("tierlist");
+const poolSection = document.getElementById("poolSection");
+const poolEl      = document.getElementById("pool");
+const zones       = [...document.querySelectorAll("[data-zone]")];
+const resetBtn    = document.getElementById("resetBtn");
+const exportBtn   = document.getElementById("exportBtn");
+const toastEl     = document.getElementById("toast");
+
+/* ============================================================
+   УВЕДОМЛЕНИЯ
+   ============================================================ */
+let toastTimer = null;
+function showToast(msg) {
+  toastEl.textContent = msg;
+  toastEl.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2600);
+}
+
+/* ============================================================
+   ОПРЕДЕЛЕНИЕ РЕДКОСТИ (S / A / B)
+   ============================================================ */
+function normalizeRarity(raw) {
+  if (raw === null || raw === undefined) return null;
+
+  if (typeof raw === "object") {
+    raw = raw.name ?? raw.slug ?? raw.code ?? raw.value ?? raw.id;
+    if (raw === null || raw === undefined) return null;
+  }
+
+  const s = String(raw).trim().toUpperCase();
+
+  if (["S", "SSR", "UR", "GOLD", "LEGENDARY", "S-RANK", "S_RANK"].includes(s) || /\bS\b/.test(s)) return "s";
+  if (["A", "SR", "PURPLE", "EPIC", "A-RANK", "A_RANK"].includes(s) || /\bA\b/.test(s)) return "a";
+  if (["B", "R", "N", "BLUE", "RARE", "COMMON", "B-RANK", "B_RANK"].includes(s) || /\bB\b/.test(s)) return "b";
+
+  const num = Number(s);
+  if (!Number.isNaN(num)) {
+    if (num >= 5) return "s";
+    if (num === 4) return "a";
+    if (num === 3) return "s";
+    if (num === 2) return "a";
+    if (num === 1) return "b";
+  }
+  return null;
+}
+
+function resolveRarity(name, rawRarity) {
+  const key = String(name || "").trim().toLowerCase();
+  if (RARITY_OVERRIDES[key]) return RARITY_OVERRIDES[key];
+  return normalizeRarity(rawRarity) || "b";
+}
+
+/* ============================================================
+   ЗАГРУЗКА ДАННЫХ
+   ============================================================ */
+async function fetchPilots() {
+  try {
+    const apiUrl = new URL(API_URL);
+    apiUrl.searchParams.set("limit", "500");
+    apiUrl.searchParams.set("offset", "0");
+
+    const resp = await fetch(apiUrl.toString(), {
+      cache: "no-store",
+      headers: { "X-API-Key": API_KEY, "Accept": "application/json" }
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+
+    const data = await resp.json();
+    let list = Array.isArray(data)
+      ? data
+      : (data.characters || data.data || data.pilots || []);
+
+    if (!Array.isArray(list) || list.length === 0) {
+      throw new Error("API вернул пустой список");
+    }
+
+    return normalizeList(list);
+  } catch (err) {
+    console.warn("[API] Не сработал, переходим к HTML-парсингу:", err.message);
+  }
+
+  try {
+    const bust = "t=" + Date.now();
+    const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(PAGE_URL)}&${bust}`;
+    const resp = await fetch(proxyUrl, { cache: "no-store" });
+    if (!resp.ok) throw new Error(`Прокси HTTP ${resp.status}`);
+
+    const html = await resp.text();
+    const list = parseHtmlList(html);
+    if (!list.length) throw new Error("Не удалось распарсить HTML");
+    return list;
+  } catch (err) {
+    console.error("[HTML] Тоже не сработал:", err);
+    loadingEl.innerHTML =
+      `⚠ Не удалось загрузить список пилотов.<br>
+       <small style="color:#7f8c9b">${err.message}</small>`;
+    return null;
+  }
+}
+
+function normalizeList(list) {
+  return list.map(p => {
+    const id = String(p.id ?? p.pilot_id ?? p.character_id ?? "").trim() || null;
+    const name = (p.name || p.pilot_name || p.title || "Unknown").toString().trim();
+
+    const rawRarity =
+      p.rarity ?? p.grade ?? p.rank ?? p.tier ??
+      p.stars ?? p.rarity_name ?? p.quality ?? null;
+    const rarity = resolveRarity(name, rawRarity);
+
+    let img = p.image || p.image_url || p.portrait || p.portrait_url || p.icon || null;
+    if (img && img.startsWith("/")) img = "https://gacha-data.com" + img;
+    if (!img && id) img = `${IMG_BASE}${id}.webp`;
+
+    const key = id || name;
+    return { id, key, name, rarity, img };
+  });
+}
+
+function parseHtmlList(html) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+
+  let cards = [...doc.querySelectorAll("a.ccard")];
+  if (!cards.length) {
+    cards = [...doc.querySelectorAll('a[href*="/mecharashi/characters/"]')];
+  }
+
+  const seen = new Set();
+  const result = [];
+
+  cards.forEach(a => {
+    const href = a.getAttribute("href") || "";
+    const idMatch = href.match(/\/characters\/(\d+)/);
+    const imgEl = a.querySelector("img.mark-img, img");
+    const imgSrc = imgEl ? (imgEl.getAttribute("src") || "") : "";
+    const idFromImg = imgSrc.match(/\/(\d+)\.webp/);
+
+    const id = idMatch ? idMatch[1] : (idFromImg ? idFromImg[1] : null);
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+
+    const nameEl = a.querySelector(".nm, .name, b");
+    const name = nameEl
+      ? nameEl.textContent.trim()
+      : (imgEl?.getAttribute("alt") || `Pilot ${id}`);
+
+    let rawRarity = null;
+    const classStr =
+      (a.className || "") + " " +
+      [...a.querySelectorAll("*")].map(el => el.className || "").join(" ") + " " +
+      (a.getAttribute("data-rarity") || "") + " " +
+      (a.getAttribute("data-rank") || "");
+
+    const rMatch = classStr.match(/\b(?:rarity|rank|r)[-_]?([sab123])\b/i) ||
+                   classStr.match(/\b([sab])\b/i);
+    if (rMatch) rawRarity = rMatch[1];
+
+    if (!rawRarity) {
+      const txt = (a.textContent || "").toUpperCase();
+      const m = txt.match(/\b(S|A|B)\b/);
+      if (m) rawRarity = m[1];
+    }
+
+    const rarity = resolveRarity(name, rawRarity);
+    const img = `${IMG_BASE}${id}.webp`;
+    result.push({ id, key: id, name, rarity, img });
+  });
+
+  const order = { s: 0, a: 1, b: 2 };
+  result.sort((x, y) => (order[x.rarity] - order[y.rarity]) || x.name.localeCompare(y.name));
+  return result;
+}
+
+/* ============================================================
+   СОЗДАНИЕ КАРТОЧКИ
+   ============================================================ */
+function createCard(pilot) {
+  const card = document.createElement("div");
+  card.className = `card rarity-${pilot.rarity}`;
+  card.dataset.key = pilot.key;
+  card.dataset.name = pilot.name;
+  card.dataset.rarity = pilot.rarity;
+  card.dataset.img = pilot.img || "";
+
+  const avatar = document.createElement("div");
+  avatar.className = `card-avatar rarity-${pilot.rarity}`;
+
+  if (pilot.img) {
+    const img = document.createElement("img");
+    img.src = pilot.img;
+    img.alt = pilot.name;
+    img.draggable = false;
+    img.onerror = () => {
+      avatar.textContent = pilot.name.slice(0, 2).toUpperCase();
+    };
+    avatar.appendChild(img);
+  } else {
+    avatar.textContent = pilot.name.slice(0, 2).toUpperCase();
+  }
+
+  const name = document.createElement("div");
+  name.className = "card-name";
+  name.textContent = pilot.name;
+  name.title = `${pilot.name} (${pilot.rarity.toUpperCase()})`;
+
+  card.appendChild(avatar);
+  card.appendChild(name);
+
+  return card;
+}
+
+/* ============================================================
+   ВСТАВКА КАРТОЧКИ ПО СЕТКЕ КОНТЕЙНЕРА
+   ============================================================ */
+function placeCard(container, card, x, y) {
+  const items = [...container.querySelectorAll(".card:not(.dragging)")];
+  if (!items.length) {
+    if (card.parentElement !== container) container.appendChild(card);
+    return;
+  }
+
+  const cardRect = card.getBoundingClientRect();
+  const cRect = container.getBoundingClientRect();
+  const style = getComputedStyle(container);
+
+  const padL = parseFloat(style.paddingLeft) || 0;
+  const padR = parseFloat(style.paddingRight) || 0;
+  const padT = parseFloat(style.paddingTop) || 0;
+  const gap  = parseFloat(style.gap) || parseFloat(style.columnGap) || 8;
+
+  const cardW = cardRect.width || 124;
+  const cardH = cardRect.height || 166;
+
+  const innerW = container.clientWidth - padL - padR;
+  const cols = Math.max(1, Math.floor((innerW + gap) / (cardW + gap)));
+
+  const relX = x - cRect.left - padL;
+  const relY = y - cRect.top - padT;
+
+  let col = Math.floor(relX / (cardW + gap));
+  col = Math.max(0, Math.min(cols - 1, col));
+  const row = Math.max(0, Math.floor(relY / (cardH + gap)));
+
+  let index = row * cols + col;
+  if (index > items.length) index = items.length;
+
+  const target = items[index] || null;
+
+  if (target) {
+    if (card.parentElement === container && card.nextElementSibling === target) return;
+    container.insertBefore(card, target);
+  } else {
+    if (card.parentElement === container && container.lastElementChild === card) return;
+    container.appendChild(card);
+  }
+}
+
+/* ============================================================
+   ПЕРЕТАСКИВАНИЕ НА POINTER EVENTS + ПЛАВНЫЙ АВТОСКРОЛЛ
+   ============================================================ */
+function onPointerDown(e) {
+  if (dragState) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+
+  const card = e.target.closest(".card");
+  if (!card) return;
+
+  const rect = card.getBoundingClientRect();
+
+  dragState = {
+    card,
+    pointerId: e.pointerId,
+    startX: e.clientX,
+    startY: e.clientY,
+    offsetX: e.clientX - rect.left,
+    offsetY: e.clientY - rect.top,
+    width: rect.width,
+    height: rect.height,
+    active: false,
+    ghost: null,
+    lastX: e.clientX,
+    lastY: e.clientY,
+    rafId: 0,
+    lastTime: 0,
+    scrollVel: 0
+  };
+
+  try { card.setPointerCapture(e.pointerId); } catch (_) {}
+
+  window.addEventListener("pointermove", onPointerMove, { passive: false });
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerUp);
+}
+
+function activateDrag() {
+  const s = dragState;
+  if (!s || s.active) return;
+  s.active = true;
+
+  document.body.classList.add("is-dragging");
+  s.card.classList.add("dragging");
+
+  const ghost = s.card.cloneNode(true);
+  ghost.classList.remove("dragging");
+  ghost.classList.add("card-ghost");
+  ghost.style.width  = s.width + "px";
+  ghost.style.height = s.height + "px";
+  document.body.appendChild(ghost);
+  s.ghost = ghost;
+
+  updateGhost(s.lastX, s.lastY);
+
+  s.lastTime = performance.now();
+  s.rafId = requestAnimationFrame(autoScrollLoop);
+}
+
+function updateGhost(x, y) {
+  const s = dragState;
+  if (!s || !s.ghost) return;
+  s.ghost.style.transform =
+    `translate3d(${x - s.offsetX}px, ${y - s.offsetY}px, 0) scale(1.04) rotate(1.2deg)`;
+}
+
+function updatePlacement(x, y) {
+  const s = dragState;
+  if (!s || !s.active) return;
+
+  const cx = Math.max(1, Math.min(window.innerWidth  - 1, x));
+  const cy = Math.max(1, Math.min(window.innerHeight - 1, y));
+
+  const el = document.elementFromPoint(cx, cy);
+  if (!el) return;
+
+  const zone = el.closest("[data-zone]");
+  if (!zone) {
+    if (activeZone) {
+      activeZone.classList.remove("drag-over");
+      activeZone = null;
+    }
+    return;
+  }
+
+  if (activeZone !== zone) {
+    if (activeZone) activeZone.classList.remove("drag-over");
+    zone.classList.add("drag-over");
+    activeZone = zone;
+  }
+
+  placeCard(zone, s.card, cx, cy);
+}
+
+function onPointerMove(e) {
+  const s = dragState;
+  if (!s || e.pointerId !== s.pointerId) return;
+
+  s.lastX = e.clientX;
+  s.lastY = e.clientY;
+
+  if (!s.active) {
+    if (Math.hypot(e.clientX - s.startX, e.clientY - s.startY) < 6) return;
+    activateDrag();
+  }
+
+  e.preventDefault();
+  updateGhost(e.clientX, e.clientY);
+  updatePlacement(e.clientX, e.clientY);
+}
+
+function autoScrollLoop(now) {
+  const s = dragState;
+  if (!s || !s.active) return;
+
+  const dt = Math.min(0.05, Math.max(0.001, (now - s.lastTime) / 1000));
+  s.lastTime = now;
+
+  const y = s.lastY;
+  let dir = 0;
+  let intensity = 0;
+
+  if (y < AUTOSCROLL_ZONE) {
+    dir = -1;
+    intensity = 1 - Math.max(0, y) / AUTOSCROLL_ZONE;
+  } else if (y > window.innerHeight - AUTOSCROLL_ZONE) {
+    dir = 1;
+    intensity = 1 - (window.innerHeight - y) / AUTOSCROLL_ZONE;
+  }
+
+  intensity = Math.max(0, Math.min(1, intensity));
+
+  const targetSpeed = dir * AUTOSCROLL_MAX_SPEED * intensity * intensity;
+
+  const smooth = 1 - Math.exp(-dt * 14);
+  s.scrollVel += (targetSpeed - s.scrollVel) * smooth;
+
+  if (Math.abs(s.scrollVel) > 0.5) {
+    window.scrollBy(0, s.scrollVel * dt);
+    updatePlacement(s.lastX, s.lastY);
+  } else {
+    s.scrollVel = 0;
+  }
+
+  s.rafId = requestAnimationFrame(autoScrollLoop);
+}
+
+function finishDrag(e) {
+  const s = dragState;
+  if (!s) return;
+  if (e && e.pointerId !== undefined && e.pointerId !== s.pointerId) return;
+
+  window.removeEventListener("pointermove", onPointerMove);
+  window.removeEventListener("pointerup", onPointerUp);
+  window.removeEventListener("pointercancel", onPointerUp);
+
+  if (s.rafId) cancelAnimationFrame(s.rafId);
+
+  if (s.card.hasPointerCapture && s.card.hasPointerCapture(s.pointerId)) {
+    try { s.card.releasePointerCapture(s.pointerId); } catch (_) {}
+  }
+
+  if (s.active) {
+    if (e && e.type === "pointerup") {
+      updatePlacement(s.lastX, s.lastY);
+    }
+    document.body.classList.remove("is-dragging");
+    s.card.classList.remove("dragging");
+    if (s.ghost) s.ghost.remove();
+    if (activeZone) {
+      activeZone.classList.remove("drag-over");
+      activeZone = null;
+    }
+    saveState();
+  }
+
+  dragState = null;
+}
+
+function onPointerUp(e) {
+  finishDrag(e);
+}
+
+window.addEventListener("blur", () => {
+  if (dragState) finishDrag({ type: "pointercancel", pointerId: dragState.pointerId });
+});
+
+document.addEventListener("pointerdown", onPointerDown);
+
+/* ============================================================
+   СОХРАНЕНИЕ / ВОССТАНОВЛЕНИЕ СОСТОЯНИЯ
+   ============================================================ */
+function saveState() {
+  const state = {};
+  zones.forEach(z => {
+    state[z.dataset.zone] = [...z.querySelectorAll(".card")].map(c => c.dataset.key);
+  });
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+function restoreState() {
+  let state = null;
+  try { state = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) {}
+  if (!state) return false;
+
+  zones.forEach(z => z.innerHTML = "");
+
+  const byKey  = Object.fromEntries(allPilots.map(p => [p.key, p]));
+  const byName = Object.fromEntries(allPilots.map(p => [p.name, p]));
+
+  const placed = new Set();
+
+  ["T0", "T1", "T2", "T3", "unranked"].forEach(zoneKey => {
+    const zone = document.querySelector(`[data-zone="${zoneKey}"]`);
+    (state[zoneKey] || []).forEach(keyOrName => {
+      const pilot = byKey[keyOrName] || byName[keyOrName];
+      if (pilot && !placed.has(pilot.key)) {
+        zone.appendChild(createCard(pilot));
+        placed.add(pilot.key);
+      }
+    });
+  });
+
+  allPilots.forEach(p => {
+    if (!placed.has(p.key)) {
+      poolEl.appendChild(createCard(p));
+      placed.add(p.key);
+    }
+  });
+
+  return true;
+}
+
+/* ============================================================
+   ЭКСПОРТ ТИРЛИСТА В PNG (1080px, 7 карточек в ряд)
+   ============================================================ */
+const exportImgCache = new Map();
+
+function loadImageForCanvas(url) {
+  if (!url) return Promise.resolve(null);
+  if (exportImgCache.has(url)) return exportImgCache.get(url);
+
+  const promise = new Promise(resolve => {
+    let settled = false;
+    const finish = val => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+
+    const timer = setTimeout(() => finish(null), 5000);
+
+    const trySrc = (src, isProxy) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+
+      img.onload = () => {
+        clearTimeout(timer);
+        finish(img);
+      };
+
+      img.onerror = () => {
+        if (!isProxy) {
+          const proxy = `https://wsrv.nl/?url=${encodeURIComponent(url)}&output=webp&w=260&h=260&fit=cover`;
+          trySrc(proxy, true);
+        } else {
+          clearTimeout(timer);
+          finish(null);
+        }
+      };
+
+      img.src = src;
+    };
+
+    trySrc(url, false);
+  });
+
+  exportImgCache.set(url, promise);
+  return promise;
+}
+
+function roundRectPath(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function truncateText(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  const ell = "…";
+  let lo = 0, hi = text.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const candidate = text.slice(0, mid) + ell;
+    if (ctx.measureText(candidate).width <= maxWidth) lo = mid;
+    else hi = mid - 1;
+  }
+  return text.slice(0, lo) + ell;
+}
+
+async function exportTierlistPng() {
+  if (exportBtn.disabled) return;
+  const originalText = exportBtn.textContent;
+  exportBtn.disabled = true;
+  exportBtn.textContent = "Готовим PNG…";
+
+  try {
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (_) {}
+    }
+
+    const IMG_W       = 1080;
+    const OUTER_PAD   = 16;
+    const CONTENT_W   = IMG_W - OUTER_PAD * 2;
+    const TOP_PAD     = 20;
+    const BOTTOM_PAD  = 28;
+    const HEADER_H    = 60;
+
+    const LABEL_W     = 128;
+    const ROW_GAP     = 12;
+    const CARDS_PAD   = 8;
+    const CARD_GAP    = 6;
+    const CARD_W      = 123;
+    const CARD_AVATAR_H = 133;
+    const CARD_NAME_H = 26;
+    const CARD_BORDER = 3;
+    const CARD_H      = CARD_AVATAR_H + CARD_NAME_H + CARD_BORDER * 2;
+    const CARD_RADIUS = 8;
+    const ROW_RADIUS  = 10;
+    const MIN_ROW_H   = 166;
+
+    const TIER_COLORS = {
+      T0: "#e74c3c",
+      T1: "#e67e22",
+      T2: "#f1c40f",
+      T3: "#27ae60",
+      unranked: "#7f8c8d"
+    };
+
+    const TIER_LABELS = {
+      T0: "T0",
+      T1: "T1",
+      T2: "T2",
+      T3: "T3",
+      unranked: "Без оценки"
+    };
+
+    const RARITY_STYLES = {
+      s: {
+        border: "#f1c40f",
+        grad: ["#ffe066", "#d4af37", "#8a6d1a"],
+        glow: "rgba(241,196,15,0.35)"
+      },
+      a: {
+        border: "#9b59b6",
+        grad: ["#b07ce8", "#8e44ad", "#4a235a"],
+        glow: null
+      },
+      b: {
+        border: "#3498db",
+        grad: ["#5dade2", "#2980b9", "#1a5276"],
+        glow: null
+      }
+    };
+
+    const rowEls = [...tierlistEl.querySelectorAll(".tier-row")];
+    const rowData = rowEls.map(rowEl => {
+      const tierKey = rowEl.dataset.tier || "unranked";
+      const cardEls = [...rowEl.querySelectorAll(".card")];
+      const cards = cardEls.map(c => ({
+        key: c.dataset.key,
+        name: c.dataset.name || c.querySelector(".card-name")?.textContent || "",
+        rarity: c.dataset.rarity || "b",
+        imgUrl: c.dataset.img || ""
+      }));
+      return { tierKey, cards };
+    });
+
+    const innerCardsW = CONTENT_W - LABEL_W - CARDS_PAD * 2;
+    const cols = Math.max(1, Math.floor((innerCardsW + CARD_GAP) / (CARD_W + CARD_GAP)));
+
+    const rowHeights = rowData.map(({ cards }) => {
+      const lines = Math.max(1, Math.ceil(cards.length / cols));
+      const cardsH = lines * CARD_H + (lines - 1) * CARD_GAP;
+      return Math.max(MIN_ROW_H, cardsH + CARDS_PAD * 2);
+    });
+
+    let totalH = TOP_PAD + HEADER_H;
+    totalH += rowHeights.reduce((s, h) => s + h, 0);
+    totalH += Math.max(0, rowData.length - 1) * ROW_GAP;
+    totalH += BOTTOM_PAD;
+
+    const imgPromises = [];
+    rowData.forEach(r => r.cards.forEach(c => {
+      if (c.imgUrl) imgPromises.push(loadImageForCanvas(c.imgUrl).then(img => { c._img = img; }));
+    }));
+    await Promise.all(imgPromises);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = IMG_W;
+    canvas.height = totalH;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    ctx.fillStyle = "#12141c";
+    ctx.fillRect(0, 0, IMG_W, totalH);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#f0c040";
+    ctx.font = "800 32px 'Segoe UI', Roboto, Arial, sans-serif";
+    ctx.fillText("MECHARASHI — TIER LIST", IMG_W / 2, TOP_PAD + 26);
+
+    let curY = TOP_PAD + HEADER_H;
+
+    rowData.forEach((row, idx) => {
+      const rowH = rowHeights[idx];
+      const rowX = OUTER_PAD;
+
+      ctx.save();
+      ctx.shadowColor = "rgba(0,0,0,0.45)";
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 4;
+      roundRectPath(ctx, rowX, curY, CONTENT_W, rowH, ROW_RADIUS);
+      ctx.fillStyle = "#1b1f2b";
+      ctx.fill();
+      ctx.restore();
+
+      ctx.save();
+      roundRectPath(ctx, rowX, curY, CONTENT_W, rowH, ROW_RADIUS);
+      ctx.clip();
+
+      ctx.fillStyle = TIER_COLORS[row.tierKey] || "#7f8c8d";
+      ctx.fillRect(rowX, curY, LABEL_W, rowH);
+
+      ctx.fillStyle = "#14171f";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const labelText = TIER_LABELS[row.tierKey] || row.tierKey;
+      ctx.font = row.tierKey === "unranked"
+        ? "800 19px 'Segoe UI', Roboto, Arial, sans-serif"
+        : "800 24px 'Segoe UI', Roboto, Arial, sans-serif";
+      ctx.fillText(labelText, rowX + LABEL_W / 2, curY + rowH / 2);
+
+      const cardsStartX = rowX + LABEL_W + CARDS_PAD;
+      const cardsStartY = curY + CARDS_PAD;
+
+      row.cards.forEach((card, i) => {
+        const col = i % cols;
+        const line = Math.floor(i / cols);
+
+        const cx = cardsStartX + col * (CARD_W + CARD_GAP);
+        const cy = cardsStartY + line * (CARD_H + CARD_GAP);
+
+        const rStyle = RARITY_STYLES[card.rarity] || RARITY_STYLES.b;
+
+        ctx.save();
+        if (rStyle.glow) {
+          ctx.shadowColor = rStyle.glow;
+          ctx.shadowBlur = 10;
+        } else {
+          ctx.shadowColor = "rgba(0,0,0,0.45)";
+          ctx.shadowBlur = 6;
+          ctx.shadowOffsetY = 2;
+        }
+        roundRectPath(ctx, cx, cy, CARD_W, CARD_H, CARD_RADIUS);
+        ctx.fillStyle = rStyle.border;
+        ctx.fill();
+        ctx.restore();
+
+        const ix = cx + CARD_BORDER;
+        const iy = cy + CARD_BORDER;
+        const iw = CARD_W - CARD_BORDER * 2;
+        const ih = CARD_H - CARD_BORDER * 2;
+
+        ctx.save();
+        roundRectPath(ctx, ix, iy, iw, ih, 5);
+        ctx.clip();
+
+        const grad = ctx.createLinearGradient(ix, iy, ix + iw, iy + CARD_AVATAR_H);
+        grad.addColorStop(0, rStyle.grad[0]);
+        grad.addColorStop(0.45, rStyle.grad[1]);
+        grad.addColorStop(1, rStyle.grad[2]);
+        ctx.fillStyle = grad;
+        ctx.fillRect(ix, iy, iw, CARD_AVATAR_H);
+
+        if (card._img) {
+          const img = card._img;
+          const destW = iw;
+          const destH = CARD_AVATAR_H;
+          const scale = Math.max(destW / img.naturalWidth, destH / img.naturalHeight);
+          const sw = destW / scale;
+          const sh = destH / scale;
+          const sx = (img.naturalWidth - sw) / 2;
+          const sy = 0;
+          ctx.drawImage(img, sx, sy, sw, sh, ix, iy, destW, destH);
+        } else {
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "800 36px 'Segoe UI', Roboto, Arial, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.shadowColor = "rgba(0,0,0,0.75)";
+          ctx.shadowBlur = 6;
+          ctx.shadowOffsetY = 2;
+          ctx.fillText(card.name.slice(0, 2).toUpperCase(), ix + iw / 2, iy + CARD_AVATAR_H / 2);
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
+          ctx.shadowOffsetY = 0;
+        }
+
+        const nameY = iy + CARD_AVATAR_H;
+        ctx.fillStyle = "#0f1320";
+        ctx.fillRect(ix, nameY, iw, CARD_NAME_H);
+
+        ctx.fillStyle = "#e2e2e2";
+        ctx.font = "500 12px 'Segoe UI', Roboto, Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const shownName = truncateText(ctx, card.name, iw - 8);
+        ctx.fillText(shownName, ix + iw / 2, nameY + CARD_NAME_H / 2 + 0.5);
+
+        ctx.restore();
+      });
+
+      ctx.restore();
+
+      curY += rowH + ROW_GAP;
+    });
+
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("Не удалось создать PNG");
+
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const stamp = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `mecharashi_tierlist_${stamp}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+
+    showToast("PNG сохранён");
+  } catch (err) {
+    console.error("Ошибка экспорта PNG:", err);
+    showToast("Не удалось сохранить PNG: " + err.message);
+  } finally {
+    exportBtn.disabled = false;
+    exportBtn.textContent = originalText;
+  }
+}
+
+exportBtn.addEventListener("click", exportTierlistPng);
+
+/* ============================================================
+   ИНИЦИАЛИЗАЦИЯ
+   ============================================================ */
+async function init() {
+  const pilots = await fetchPilots();
+  if (!pilots) return;
+
+  allPilots = pilots;
+
+  const counts = { s: 0, a: 0, b: 0 };
+  pilots.forEach(p => counts[p.rarity] = (counts[p.rarity] || 0) + 1);
+  console.log(`[Готово] Пилотов: ${pilots.length}, по редкости:`, counts);
+
+  loadingEl.classList.add("hidden");
+  tierlistEl.style.display = "";
+  poolSection.style.display = "";
+
+  if (!restoreState()) {
+    pilots.forEach(p => poolEl.appendChild(createCard(p)));
+  }
+}
+
+resetBtn.addEventListener("click", () => {
+  if (!confirm("Сбросить тирлист?")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  zones.forEach(z => z.innerHTML = "");
+  poolEl.innerHTML = "";
+  allPilots.forEach(p => poolEl.appendChild(createCard(p)));
+});
+
+init();
+</script>
+</body>
+</html>
